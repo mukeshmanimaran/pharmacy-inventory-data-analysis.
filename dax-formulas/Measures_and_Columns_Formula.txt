@@ -1,0 +1,229 @@
+================================================================
+  Pharmacy Inventory & Medicine Usage Analysis
+  DAX Formulas Documentation
+================================================================
+
+This document contains the main DAX measures and calculated columns
+used in the Pharmacy Inventory & Medicine Usage Analysis Power BI
+dashboard. These formulas support KPI cards, stock analysis, sales
+and profit tracking, low-stock monitoring, expiry tracking, and
+visual filtering.
+
+================================================================
+  FORMULA SUMMARY
+================================================================
+
+  Formula Name        | Type               | Purpose
+  --------------------|--------------------|---------------------------------
+  Total Medicines     | Measure            | Counts total medicine records
+  Total Stock         | Measure            | Calculates total available stock
+  Total Sales         | Measure            | Calculates total revenue
+  Profit              | Measure            | Calculates profit
+  Low Stock Count     | Measure            | Counts low-stock medicines
+  Stock Status        | Calculated Column  | Classifies stock (High/Med/Low)
+  Nearest Expiry      | Measure            | Finds nearest expiry date
+  Days to Expiry      | Measure            | Days remaining until expiry
+  Near Expiry Count   | Measure            | Medicines expiring within 30 days
+  Expired Count       | Measure            | Already expired medicines
+  Expiry Status       | Calculated Column  | Expired / Near Expiry / Safe
+  Inventory Health    | Measure            | Overall inventory health status
+
+
+================================================================
+  FORMULAS
+================================================================
+
+----------------------------------------------------------------
+  1. Total Medicines
+----------------------------------------------------------------
+Type    : Measure
+Purpose : Used in the Total Medicine KPI card.
+
+Total Medicines = COUNTROWS('PharmacyData')
+
+
+----------------------------------------------------------------
+  2. Total Stock
+----------------------------------------------------------------
+Type    : Measure
+Purpose : Used in the Total Stock KPI card.
+
+Total Stock = SUM('PharmacyData'[Stock Qty])
+
+
+----------------------------------------------------------------
+  3. Total Sales
+----------------------------------------------------------------
+Type    : Measure
+Purpose : Used in the Total Sales KPI card and sales analysis visuals.
+
+Total Sales =
+SUMX(
+    'PharmacyData',
+    'PharmacyData'[Units Sold] * 'PharmacyData'[Price]
+)
+
+
+----------------------------------------------------------------
+  4. Profit
+----------------------------------------------------------------
+Type    : Measure
+Purpose : Used in the Profit KPI card.
+
+Profit =
+SUMX(
+    'PharmacyData',
+    ('PharmacyData'[Price] - 'PharmacyData'[Cost]) * 'PharmacyData'[Units Sold]
+)
+
+
+----------------------------------------------------------------
+  5. Low Stock Count
+----------------------------------------------------------------
+Type    : Measure
+Purpose : Used in the Low Stock KPI card.
+          Threshold = stock below 50.
+
+Low Stock Count =
+CALCULATE(
+    COUNTROWS('PharmacyData'),
+    'PharmacyData'[Stock Qty] < 50
+)
+
+
+----------------------------------------------------------------
+  6. Stock Status
+----------------------------------------------------------------
+Type    : Calculated Column
+Purpose : Used in the Stock Distribution donut chart.
+
+Stock Status =
+IF(
+    'PharmacyData'[Stock Qty] < 50,
+    "Low",
+    IF(
+        'PharmacyData'[Stock Qty] < 100,
+        "Medium",
+        "High"
+    )
+)
+
+
+----------------------------------------------------------------
+  7. Nearest Expiry
+----------------------------------------------------------------
+Type    : Measure
+Purpose : Used in the Expiry Tracking table to show the earliest
+          expiry date for each medicine.
+
+Nearest Expiry = MIN('PharmacyData'[Expiry Date])
+
+
+----------------------------------------------------------------
+  8. Days to Expiry
+----------------------------------------------------------------
+Type    : Measure
+Purpose : Used in the Expiry Tracking table.
+          Reference date: DATE(2026,6,1) — for practice dataset.
+
+Days to Expiry =
+DATEDIFF(
+    DATE(2026,6,1),
+    [Nearest Expiry],
+    DAY
+)
+
+
+----------------------------------------------------------------
+  9. Near Expiry Count
+----------------------------------------------------------------
+Type    : Measure
+Purpose : Used in the Near Expiry KPI card.
+          Counts medicines expiring within 30 days from reference date.
+
+Near Expiry Count =
+COUNTROWS(
+    FILTER(
+        'PharmacyData',
+        'PharmacyData'[Expiry Date] >= DATE(2026,6,1)
+            && 'PharmacyData'[Expiry Date] <= DATE(2026,6,1) + 30
+    )
+)
+
+
+----------------------------------------------------------------
+  10. Expired Count
+----------------------------------------------------------------
+Type    : Measure
+Purpose : Counts medicines already expired before reference date.
+
+Expired Count =
+COUNTROWS(
+    FILTER(
+        'PharmacyData',
+        'PharmacyData'[Expiry Date] < DATE(2026,6,1)
+    )
+)
+
+
+----------------------------------------------------------------
+  11. Expiry Status
+----------------------------------------------------------------
+Type    : Calculated Column
+Purpose : Used for expiry-risk classification and conditional formatting.
+
+Expiry Status =
+IF(
+    'PharmacyData'[Expiry Date] < DATE(2026,6,1),
+    "Expired",
+    IF(
+        'PharmacyData'[Expiry Date] <= DATE(2026,6,1) + 30,
+        "Near Expiry",
+        "Safe"
+    )
+)
+
+
+----------------------------------------------------------------
+  12. Inventory Health
+----------------------------------------------------------------
+Type    : Measure
+Purpose : Optional KPI card to summarize inventory condition.
+
+Inventory Health =
+IF(
+    [Low Stock Count] > 30,
+    "Attention",
+    "Healthy"
+)
+
+
+================================================================
+  IMPORTANT NOTES
+================================================================
+
+  [1] Use "New Measure" for KPI calculations:
+      - Total Sales
+      - Profit
+      - Low Stock Count
+      - Near Expiry Count
+
+  [2] Use "New Column" for row-level classifications:
+      - Stock Status
+      - Expiry Status
+
+  [3] For real-time projects, replace DATE(2026,6,1) with TODAY()
+      in all expiry formulas.
+
+  [4] Conditional formatting for Expiry Tracking table:
+      - Expired    → Red
+      - Near Expiry → Yellow
+      - Safe       → Green
+
+  [5] For KPI cards:
+      - Turn off category labels
+      - Set decimal places to 0 or 1 for a clean professional look
+
+================================================================
+  END OF DOCUMENT
+================================================================
